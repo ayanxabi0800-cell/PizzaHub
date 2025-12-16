@@ -1,0 +1,474 @@
+--==========================================
+-- PIZZA HUB v2.0 - COMPACT VERSION
+-- BY: @PizzaHub0
+-- For Delta Executor
+--==========================================
+
+-- ГАРАНТИРОВАННЫЙ ЗАПУСК GUI
+local success, err = pcall(function()
+    
+    -- ОСНОВНЫЕ СЕРВИСЫ
+    local Players = game:GetService("Players")
+    local LocalPlayer = Players.LocalPlayer
+    local RunService = game:GetService("RunService")
+    local UserInputService = game:GetService("UserInputService")
+    local TweenService = game:GetService("TweenService")
+    local CoreGui = game:GetService("CoreGui")
+    
+    -- Ожидаем загрузки
+    if not game:IsLoaded() then game.Loaded:Wait() end
+    while not LocalPlayer do wait(0.1) end
+    
+    print("🍕 PIZZA HUB v2.0 LOADING...")
+    
+    --=== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ ===--
+    local FlyEnabled = false
+    local FlyBodyVelocity = nil
+    local Invisible = false
+    local AntiStaffEnabled = false
+    local OreCamEnabled = false
+    local AutoWorldEnabled = false
+    local ServerHopEnabled = false
+    
+    --=== ОСНОВНЫЕ ФУНКЦИИ ===--
+    local function Notification(msg)
+        pcall(function()
+            game:GetService("StarterGui"):SetCore("SendNotification", {
+                Title = "🍕 Pizza Hub",
+                Text = msg,
+                Duration = 3
+            })
+        end)
+        print("[PizzaHub] " .. msg)
+    end
+    
+    local function TeleportToPlayer(name)
+        local target = Players:FindFirstChild(name)
+        if target and target.Character and target.Character:FindFirstChild("HumanoidRootPart") then
+            local char = LocalPlayer.Character
+            if char and char:FindFirstChild("HumanoidRootPart") then
+                char.HumanoidRootPart.CFrame = target.Character.HumanoidRootPart.CFrame
+                Notification("✅ Телепорт к " .. name)
+            end
+        else
+            Notification("❌ Игрок не найден")
+        end
+    end
+    
+    local function ToggleFly()
+        FlyEnabled = not FlyEnabled
+        local char = LocalPlayer.Character
+        if not char then return end
+        
+        if FlyEnabled then
+            local humanoid = char:FindFirstChild("Humanoid")
+            local root = char:FindFirstChild("HumanoidRootPart")
+            if humanoid and root then
+                humanoid.PlatformStand = true
+                FlyBodyVelocity = Instance.new("BodyVelocity")
+                FlyBodyVelocity.Velocity = Vector3.new(0,0,0)
+                FlyBodyVelocity.MaxForce = Vector3.new(100000,100000,100000)
+                FlyBodyVelocity.Parent = root
+                Notification("🚀 Полёт включен")
+                
+                -- Движение
+                local conn = RunService.Heartbeat:Connect(function()
+                    if FlyEnabled and FlyBodyVelocity and root then
+                        local cam = workspace.CurrentCamera
+                        local dir = Vector3.new(0,0,0)
+                        
+                        if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir = dir + cam.CFrame.LookVector end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir = dir - cam.CFrame.LookVector end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir = dir - cam.CFrame.RightVector end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir = dir + cam.CFrame.RightVector end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0,1,0) end
+                        if UserInputService:IsKeyDown(Enum.KeyCode.LeftControl) then dir = dir - Vector3.new(0,1,0) end
+                        
+                        FlyBodyVelocity.Velocity = dir.Magnitude > 0 and dir.Unit * 100 or Vector3.new(0,0,0)
+                    end
+                end)
+                
+                FlyBodyVelocity.AncestryChanged:Connect(function()
+                    if not FlyBodyVelocity.Parent then conn:Disconnect() end
+                end)
+            end
+        else
+            if FlyBodyVelocity then FlyBodyVelocity:Destroy() end
+            local humanoid = char:FindFirstChild("Humanoid")
+            if humanoid then humanoid.PlatformStand = false end
+            Notification("🛑 Полёт выключен")
+        end
+    end
+    
+    local function StopFly()
+        FlyEnabled = false
+        if FlyBodyVelocity then FlyBodyVelocity:Destroy() end
+        local char = LocalPlayer.Character
+        if char then
+            local humanoid = char:FindFirstChild("Humanoid")
+            if humanoid then humanoid.PlatformStand = false end
+        end
+        Notification("✋ Полёт остановлен")
+    end
+    
+    local function SetSpeed(speed)
+        local num = tonumber(speed)
+        if num and num >= 1 and num <= 999 then
+            local char = LocalPlayer.Character
+            if char then
+                local humanoid = char:FindFirstChild("Humanoid")
+                if humanoid then
+                    humanoid.WalkSpeed = num
+                    Notification("⚡ Скорость: " .. num)
+                end
+            end
+        else
+            Notification("❌ Скорость 1-999")
+        end
+    end
+    
+    local function KillAll()
+        local myChar = LocalPlayer.Character
+        if not myChar then return end
+        local myRoot = myChar:FindFirstChild("HumanoidRootPart")
+        if not myRoot then return end
+        
+        local killed = 0
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then
+                local char = player.Character
+                if char then
+                    local humanoid = char:FindFirstChild("Humanoid")
+                    local root = char:FindFirstChild("HumanoidRootPart")
+                    if humanoid and root then
+                        myRoot.CFrame = root.CFrame
+                        task.wait(0.1)
+                        humanoid:TakeDamage(humanoid.MaxHealth)
+                        killed = killed + 1
+                        task.wait(0.1)
+                    end
+                end
+            end
+        end
+        Notification("💀 Убито: " .. killed)
+    end
+    
+    local function ToggleInvis()
+        Invisible = not Invisible
+        local char = LocalPlayer.Character
+        if char then
+            for _, part in pairs(char:GetChildren()) do
+                if part:IsA("BasePart") then
+                    part.Transparency = Invisible and 1 or 0
+                elseif part:IsA("Accessory") then
+                    local handle = part:FindFirstChild("Handle")
+                    if handle then handle.Transparency = Invisible and 1 or 0 end
+                end
+            end
+        end
+        Notification("👻 Невидимость: " .. (Invisible and "ВКЛ" or "ВЫКЛ"))
+    end
+    
+    local function ToggleOreCam()
+        OreCamEnabled = not OreCamEnabled
+        if OreCamEnabled then
+            local cam = workspace.CurrentCamera
+            cam.FieldOfView = 120
+            local effect = Instance.new("ColorCorrectionEffect")
+            effect.Name = "PizzaHub_OreCam"
+            effect.Parent = game.Lighting
+            effect.TintColor = Color3.fromRGB(255,200,100)
+            Notification("🔍 Ore Cam: ON")
+        else
+            workspace.CurrentCamera.FieldOfView = 70
+            local effect = game.Lighting:FindFirstChild("PizzaHub_OreCam")
+            if effect then effect:Destroy() end
+            Notification("🔍 Ore Cam: OFF")
+        end
+    end
+    
+    local function ClaimCodes()
+        local claimed = 0
+        for _, obj in pairs(workspace:GetDescendants()) do
+            if obj:IsA("Part") and (obj.Name:lower():find("code") or obj.Name:lower():find("button")) then
+                local cd = obj:FindFirstChildOfClass("ClickDetector")
+                if cd then fireclickdetector(cd) claimed = claimed + 1 end
+            end
+        end
+        Notification("🎁 Кодов: " .. claimed)
+    end
+    
+    --=== СОЗДАНИЕ GUI ===--
+    local function CreateGUI()
+        -- Удаляем старый GUI
+        local old = CoreGui:FindFirstChild("PizzaHubGUI")
+        if old then old:Destroy() end
+        
+        -- Основной GUI
+        local ScreenGui = Instance.new("ScreenGui")
+        ScreenGui.Name = "PizzaHubGUI"
+        ScreenGui.Parent = CoreGui
+        ScreenGui.ResetOnSpawn = false
+        
+        -- Главное окно
+        local MainFrame = Instance.new("Frame")
+        MainFrame.Name = "MainWindow"
+        MainFrame.Size = UDim2.new(0, 350, 0, 450)
+        MainFrame.Position = UDim2.new(0.5, -175, 0.5, -225)
+        MainFrame.BackgroundColor3 = Color3.fromRGB(217, 62, 48)
+        MainFrame.BorderSizePixel = 0
+        MainFrame.Active = true
+        MainFrame.Draggable = true
+        MainFrame.Parent = ScreenGui
+        
+        -- Заголовок
+        local TitleBar = Instance.new("Frame")
+        TitleBar.Size = UDim2.new(1, 0, 0, 40)
+        TitleBar.Position = UDim2.new(0, 0, 0, 0)
+        TitleBar.BackgroundColor3 = Color3.fromRGB(255, 215, 0)
+        TitleBar.Parent = MainFrame
+        
+        local Title = Instance.new("TextLabel")
+        Title.Size = UDim2.new(1, -80, 1, 0)
+        Title.Position = UDim2.new(0, 10, 0, 0)
+        Title.BackgroundTransparency = 1
+        Title.Text = "🍕 PIZZA HUB 🍕"
+        Title.TextColor3 = Color3.fromRGB(217, 62, 48)
+        Title.TextSize = 22
+        Title.Font = Enum.Font.GothamBold
+        Title.TextXAlignment = Enum.TextXAlignment.Left
+        Title.Parent = TitleBar
+        
+        -- Кнопка закрытия
+        local CloseBtn = Instance.new("TextButton")
+        CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+        CloseBtn.Position = UDim2.new(1, -35, 0, 5)
+        CloseBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+        CloseBtn.Text = "×"
+        CloseBtn.TextColor3 = Color3.fromRGB(255,255,255)
+        CloseBtn.TextSize = 24
+        CloseBtn.Font = Enum.Font.GothamBold
+        CloseBtn.Parent = TitleBar
+        
+        CloseBtn.MouseButton1Click:Connect(function()
+            ScreenGui:Destroy()
+            Notification("👋 GUI закрыт")
+        end)
+        
+        -- Вкладки
+        local TabsFrame = Instance.new("Frame")
+        TabsFrame.Size = UDim2.new(1, 0, 0, 40)
+        TabsFrame.Position = UDim2.new(0, 0, 0, 40)
+        TabsFrame.BackgroundColor3 = Color3.fromRGB(255, 153, 51)
+        TabsFrame.Parent = MainFrame
+        
+        -- Контент
+        local Content = Instance.new("ScrollingFrame")
+        Content.Size = UDim2.new(1, -20, 1, -140)
+        Content.Position = UDim2.new(0, 10, 0, 90)
+        Content.BackgroundColor3 = Color3.fromRGB(255, 241, 207)
+        Content.ScrollBarThickness = 5
+        Content.CanvasSize = UDim2.new(0, 0, 0, 600)
+        Content.Parent = MainFrame
+        
+        -- Подпись
+        local Sig = Instance.new("TextLabel")
+        Sig.Size = UDim2.new(1, 0, 0, 30)
+        Sig.Position = UDim2.new(0, 0, 1, -30)
+        Sig.BackgroundColor3 = Color3.fromRGB(255, 153, 51)
+        Sig.Text = "BY: @PizzaHub0"
+        Sig.TextColor3 = Color3.fromRGB(255,255,255)
+        Sig.TextSize = 14
+        Sig.Parent = MainFrame
+        
+        -- Создание кнопки
+        local function CreateBtn(name, ypos, text, callback, color)
+            local btn = Instance.new("TextButton")
+            btn.Name = name
+            btn.Size = UDim2.new(1, -20, 0, 35)
+            btn.Position = UDim2.new(0, 10, 0, ypos)
+            btn.BackgroundColor3 = color or Color3.fromRGB(255, 153, 51)
+            btn.Text = text
+            btn.TextColor3 = Color3.fromRGB(255,255,255)
+            btn.TextSize = 14
+            btn.Font = Enum.Font.Gotham
+            btn.AutoButtonColor = false
+            btn.Parent = Content
+            
+            btn.MouseEnter:Connect(function()
+                btn.BackgroundColor3 = Color3.fromRGB(255, 173, 71)
+            end)
+            
+            btn.MouseLeave:Connect(function()
+                btn.BackgroundColor3 = color or Color3.fromRGB(255, 153, 51)
+            end)
+            
+            btn.MouseButton1Click:Connect(callback)
+        end
+        
+        -- Создание вкладок
+        local TabNames = {"Main", "Form", "Combat", "Forge", "Shop"}
+        local TabBtns = {}
+        
+        for i, name in ipairs(TabNames) do
+            local tab = Instance.new("TextButton")
+            tab.Size = UDim2.new(0.2, 0, 1, 0)
+            tab.Position = UDim2.new(0.2 * (i-1), 0, 0, 0)
+            tab.BackgroundColor3 = Color3.fromRGB(255, 153, 51)
+            tab.Text = name
+            tab.TextColor3 = Color3.fromRGB(255,255,255)
+            tab.TextSize = 14
+            tab.Font = Enum.Font.Gotham
+            tab.Parent = TabsFrame
+            
+            TabBtns[name] = tab
+            
+            tab.MouseButton1Click:Connect(function()
+                Content:ClearAllChildren()
+                Content.CanvasPosition = Vector2.new(0,0)
+                
+                -- Активная вкладка
+                for _, btn in pairs(TabBtns) do
+                    btn.BackgroundColor3 = Color3.fromRGB(255, 153, 51)
+                end
+                tab.BackgroundColor3 = Color3.fromRGB(217, 62, 48)
+                
+                if name == "Main" then
+                    local y = 10
+                    CreateBtn("AutoWorld", y, AutoWorldEnabled and "✅ Auto Enter 2nd World" or "Auto Enter 2nd World", 
+                        function() AutoWorldEnabled = not AutoWorldEnabled Notification("🌍 Auto World: " .. (AutoWorldEnabled and "ON" or "OFF")) end)
+                    y = y + 45
+                    CreateBtn("OreCam", y, OreCamEnabled and "✅ Ore Cam" or "Ore Cam", ToggleOreCam)
+                    y = y + 45
+                    CreateBtn("AntiStaff", y, AntiStaffEnabled and "✅ Anti Staff" or "Anti Staff", 
+                        function() AntiStaffEnabled = not AntiStaffEnabled Notification("🛡️ Anti Staff: " .. (AntiStaffEnabled and "ON" or "OFF")) end)
+                    y = y + 45
+                    CreateBtn("ClaimCodes", y, "🎁 Claim All Codes", ClaimCodes)
+                    y = y + 45
+                    CreateBtn("ServerHop", y, ServerHopEnabled and "✅ Server Hop (Low)" or "Server Hop (Low)", 
+                        function() ServerHopEnabled = not ServerHopEnabled Notification("🔄 Server Hop: " .. (ServerHopEnabled and "ON" or "OFF")) end)
+                    y = y + 45
+                    CreateBtn("InfiniteFly", y, FlyEnabled and "✅ Infinite Fly" or "Infinite Fly", ToggleFly)
+                    
+                elseif name == "Combat" then
+                    local y = 10
+                    -- Текстовое поле для имени игрока
+                    local playerBox = Instance.new("TextBox")
+                    playerBox.Size = UDim2.new(1, -20, 0, 30)
+                    playerBox.Position = UDim2.new(0, 10, 0, y)
+                    playerBox.BackgroundColor3 = Color3.fromRGB(255,255,255)
+                    playerBox.TextColor3 = Color3.fromRGB(0,0,0)
+                    playerBox.PlaceholderText = "Имя игрока"
+                    playerBox.Text = ""
+                    playerBox.TextSize = 12
+                    playerBox.Parent = Content
+                    
+                    y = y + 40
+                    CreateBtn("TeleportBtn", y, "🚀 ТЕЛЕПОРТ", function() TeleportToPlayer(playerBox.Text) end, Color3.fromRGB(217, 62, 48))
+                    y = y + 45
+                    CreateBtn("FlyBtn", y, FlyEnabled and "✅ ПОЛЁТ" or "ПОЛЁТ", ToggleFly, Color3.fromRGB(217, 62, 48))
+                    y = y + 45
+                    CreateBtn("StopFlyBtn", y, "🛑 ОСТАНОВИТЬ", StopFly, Color3.fromRGB(100,100,100))
+                    
+                    -- Скорость
+                    y = y + 50
+                    local speedLabel = Instance.new("TextLabel")
+                    speedLabel.Size = UDim2.new(1, -20, 0, 25)
+                    speedLabel.Position = UDim2.new(0, 10, 0, y)
+                    speedLabel.BackgroundTransparency = 1
+                    speedLabel.Text = "Скорость (1-999):"
+                    speedLabel.TextColor3 = Color3.fromRGB(217, 62, 48)
+                    speedLabel.TextSize = 14
+                    speedLabel.Font = Enum.Font.GothamBold
+                    speedLabel.TextXAlignment = Enum.TextXAlignment.Left
+                    speedLabel.Parent = Content
+                    
+                    y = y + 30
+                    local speedBox = Instance.new("TextBox")
+                    speedBox.Size = UDim2.new(1, -20, 0, 30)
+                    speedBox.Position = UDim2.new(0, 10, 0, y)
+                    speedBox.BackgroundColor3 = Color3.fromRGB(255,255,255)
+                    speedBox.TextColor3 = Color3.fromRGB(0,0,0)
+                    speedBox.Text = "16"
+                    speedBox.TextSize = 12
+                    speedBox.Parent = Content
+                    
+                    y = y + 40
+                    CreateBtn("SetSpeed", y, "⚡ УСТАНОВИТЬ", function() SetSpeed(speedBox.Text) end, Color3.fromRGB(217, 62, 48))
+                    y = y + 45
+                    CreateBtn("KillAll", y, "💀 УБИТЬ ВСЕХ", KillAll, Color3.fromRGB(200,50,50))
+                    y = y + 45
+                    CreateBtn("Invisible", y, Invisible and "✅ НЕВИДИМОСТЬ" or "👻 НЕВИДИМОСТЬ", ToggleInvis, Color3.fromRGB(100,100,200))
+                    
+                else
+                    -- Для других вкладок
+                    local msg = Instance.new("TextLabel")
+                    msg.Size = UDim2.new(1, 0, 0, 200)
+                    msg.Position = UDim2.new(0, 0, 0.3, 0)
+                    msg.BackgroundTransparency = 1
+                    msg.Text = "🍕 " .. name .. " Tab\nComing Soon! 🍕"
+                    msg.TextColor3 = Color3.fromRGB(217, 62, 48)
+                    msg.TextSize = 20
+                    msg.Font = Enum.Font.GothamBold
+                    msg.TextYAlignment = Enum.TextYAlignment.Center
+                    msg.Parent = Content
+                end
+            end)
+        end
+        
+        -- Активируем первую вкладку
+        TabBtns["Main"]:MouseButton1Click:Fire()
+        
+        return ScreenGui
+    end
+    
+    --=== ЗАПУСК ===--
+    Notification("🍕 Pizza Hub v2.0 загружен!")
+    
+    -- Создаем GUI
+    local gui = CreateGUI()
+    
+    -- Горячие клавиши
+    UserInputService.InputBegan:Connect(function(input, processed)
+        if not processed then
+            if input.KeyCode == Enum.KeyCode.RightControl then
+                if gui and gui.Parent then
+                    gui.Enabled = not gui.Enabled
+                    Notification(gui.Enabled and "📱 GUI показан" or "📱 GUI скрыт")
+                else
+                    gui = CreateGUI()
+                end
+            elseif input.KeyCode == Enum.KeyCode.F then
+                ToggleFly()
+            end
+        end
+    end)
+    
+    -- Авто-восстановление после смерти
+    LocalPlayer.CharacterAdded:Connect(function()
+        task.wait(1)
+        if FlyEnabled then
+            ToggleFly()
+            task.wait(0.5)
+            ToggleFly()
+        end
+        if gui and not gui.Parent then
+            gui = CreateGUI()
+        end
+    end)
+    
+    print("✅ PIZZA HUB GUI УСПЕШНО СОЗДАН!")
+    
+end) -- Конец pcall
+
+-- Обработка ошибок
+if not success then
+    warn("❌ Ошибка Pizza Hub: " .. tostring(err))
+    game:GetService("StarterGui"):SetCore("SendNotification", {
+        Title = "Pizza Hub Error",
+        Text = "Failed to load: " .. tostring(err),
+        Duration = 5
+    })
+else
+    print("🎉 Pizza Hub успешно запущен!")
+end
